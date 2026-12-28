@@ -65,8 +65,9 @@ function imp(el){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r
 const N=BigInt('0xcfcb67bb7984cc3b1d3b3c7e5a2388937266171f301269f923770c7e1cdd854931c717eded946908bc9fb0fb3b91a360885ce0b3ac04a83ed674df3ed59ba671eebef2e9e377942539f566e36d620b1c63595d00decfc0ecc37803ee96ddf73bc442822bcb96db8727df0a4595133bc23fe76508322f910469093d80b9805ce2c5f1d3b93a7da9a318f6030dddec6cd9ab8f52a53f683f918de33a024f7d0754c4fcdc3f3406af21fb1a25270777f078d2bb0f2b4b942585c8064ddbc249ee4747c700700bbc68936643589f2eb992cd5ff646e5d85b719782afbae8d019132b6b719a788f8a88f155036731c16f4b98bc64a9ccb30ad55c67a606e4716e5137'),M=i=>BigInt('0x1'+i.repeat(50).slice(0,500));
 function pw(b,e){let r=1n;b%=N;while(e){if(e&1n)r=r*b%N;b=b*b%N;e>>=1n}return r}
 let ID='';try{ID=localStorage.getItem('gbid')||'';if(!ID){ID=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('gbid',ID)}}catch(e){}
-function good(c){try{const h=[...atob(c.replace(/\s/g,''))].map(x=>x.charCodeAt(0).toString(16).padStart(2,'0')).join('');return !!ID&&pw(BigInt('0x'+h),65537n)===M(ID)}catch(e){return false}}
-function unlock(){const c=$('code').value;if(!good(c))return alert('Code non valide.');localStorage.setItem('gbcode',c);draw()}
+function today(){let t=day().replace(/-/g,'');try{const l=localStorage.getItem('gbday')||'';if(l>t)t=l;else localStorage.setItem('gbday',t)}catch(e){}return t}
+function good(c){try{c=c.replace(/\s/g,'');let d='';const m=c.match(/^(\d{8})\.(.+)$/);if(m){d=m[1];c=m[2]}const h=[...atob(c)].map(x=>x.charCodeAt(0).toString(16).padStart(2,'0')).join('');return !!ID&&pw(BigInt('0x'+h),65537n)===M(ID+d)&&(!d||today()<=d)}catch(e){return false}}
+function unlock(){const c=$('code').value;if(!good(c))return alert('Code non valide ou expiré.');localStorage.setItem('gbcode',c);draw()}
 function start(){let c='';try{c=localStorage.getItem('gbcode')||''}catch(e){}
 if(good(c))return draw();
 $('m').innerHTML=`<h3>🔒 Application verrouillée</h3><p>Envoyez ce numéro au propriétaire :</p><h2>${ID||'Ouvrez avec Chrome'}</h2><form onsubmit="event.preventDefault();unlock()"><label>Code d’activation<input id="code" required></label><button class="go">Activer</button></form>`;$('f').textContent='Soumaila Sissoko'}
