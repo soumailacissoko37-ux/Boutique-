@@ -36,7 +36,7 @@ if(tab=='d')h=form(inp('n','Motif')+inp('m','Montant','number'))+L('d').map(x=>r
 if(tab=='c')h=form(inp('n','Nom du client')+inp('m','Montant dû','number'))+L('c').map(x=>row('c',x,`${esc(x.n)}<br>${F(x.m)}`,`<button onclick="pay(${x.id})">💰 Paiement</button>`)).join('');
 if(tab=='r'){const bloc=(t,pre)=>{const s=(k,f='m')=>D[k].filter(x=>x.date.startsWith(pre)).reduce((a,x)=>a+x[f],0);
 return `<h3>${t}</h3>`+[['Ventes',s('v')],['Achats',s('a')],['Dépenses',s('d')],['Bénéfice net',s('v')-s('v','cout')-s('d')]].map(([a,b])=>`<div class="r"><span>${a}</span><b>${F(b)}</b></div>`).join('')};
-h=bloc("Aujourd’hui",day())+bloc('Ce mois',day().slice(0,7))+bloc('Cette année',day().slice(0,4))+`<div class="r"><span>Dettes à recevoir</span><b>${F(D.c.reduce((a,x)=>a+x.m,0))}</b></div><form><button type="button" class="go" onclick="exp()">Sauvegarder mes données</button><label>Restaurer une sauvegarde<input type="file" accept=".json" onchange="imp(this)"></label></form>`}
+h=bloc("Aujourd’hui",day())+bloc('Ce mois',day().slice(0,7))+bloc('Cette année',day().slice(0,4))+`<div class="r"><span>Dettes à recevoir</span><b>${F(D.c.reduce((a,x)=>a+x.m,0))}</b></div><form><button type="button" class="go" onclick="exp()">Sauvegarder mes données</button><label>Restaurer une sauvegarde<input type="file" accept=".json" onchange="imp(this)"></label><button type="button" onclick="shop()">🏪 Nom de la boutique (sur la facture)</button></form>`}
 $('m').innerHTML=(ok?'':'<p>⚠️ Ce navigateur ne conserve pas les données. Ouvrez le fichier avec Chrome.</p>')+h;
 $('f').textContent='Soumaila Sissoko';
 }
@@ -52,9 +52,10 @@ if(v&&o.cl)D.c.push({id:id+1,n:o.cl,m:x.m})}
 else D[tab].push({id,date,n:o.n,m:+o.m});
 save();draw()}
 async function photo(f){const im=await createImageBitmap(f),r=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
-function bill(id){const x=D.v.find(x=>x.id==id),t=`🧾 FACTURE N° ${String(x.id).slice(-6)}\nBoutique Soumaila Sissoko\nDate : ${x.date}\n${x.cl?'Client : '+x.cl+'\n':''}\n${x.n} × ${x.lib||x.q}\nTOTAL : ${F(x.m)}\n${x.cl?'Vente à crédit\n':''}\nMerci !`;
+function bill(id){const x=D.v.find(x=>x.id==id),t=`🧾 FACTURE N° ${String(x.id).slice(-6)}\n${D.nom||'Boutique Soumaila Sissoko'}\nDate : ${x.date}\n${x.cl?'Client : '+x.cl+'\n':''}\n${x.n} × ${x.lib||x.q}\nTOTAL : ${F(x.m)}\n${x.cl?'Vente à crédit\n':''}\nMerci !`;
 const wa=()=>location.href='https://wa.me/?text='+encodeURIComponent(t);
 if(navigator.share)navigator.share({text:t}).catch(e=>{if(e.name!='AbortError')wa()});else wa()}
+function shop(){const n=prompt('Nom de la boutique',D.nom||'');if(n!==null){D.nom=n.trim();save()}}
 function del(k,id){if(!confirm('Supprimer cette ligne ?'))return;const x=D[k].find(x=>x.id==id);
 if(k=='v'||k=='a'){const p=D.p.find(p=>p.id==x.pid);if(p)p.s+=k=='v'?x.q:-x.q;if(k=='v')D.c=D.c.filter(c=>c.id!=id+1)}
 D[k]=D[k].filter(y=>y!==x);save();draw()}
