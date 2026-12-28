@@ -30,8 +30,8 @@ const row=(k,x,t,extra='')=>`<div class="r"><span>${t}</span><span>${extra} <but
 function draw(){
 $('n').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';draw()">${v}</button>`).join('');
 let h='';const L=k=>D[k].slice().reverse();
-if(tab=='p')h=form(inp('n','Nom du produit')+inp('pa',"Prix d’achat",'number')+inp('pv','Prix de vente','number')+inp('s','Stock actuel','number'))+L('p').map(p=>row('p',p,`<b>${esc(p.n)}</b><br>${F(p.pv)}, stock : ${p.s}${p.s<=3?' ⚠️':''}`)).join('');
-if(tab=='v'||tab=='a')h=form(sel()+inp('q','Quantité','number')+(tab=='v'?inp('cl','Client, seulement si vente à crédit','text',''):''))+L(tab).map(x=>row(tab,x,`${x.date} : ${esc(x.n)} × ${x.q}<br>${F(x.m)}`)).join('');
+if(tab=='p')h=form(inp('n','Nom du produit')+inp('u','Emballage (sac, carton, boîte)','text','')+inp('k','Unités par emballage (1 si aucun)','number','required value="1"')+inp('pa',"Prix d’achat d’un emballage",'number')+inp('pv','Prix de vente d’une unité (détail)','number')+inp('pg','Prix de vente d’un emballage (gros)','number','')+inp('s','Stock actuel, en unités','number')+inp('img','Photo','file','accept="image/*"'))+L('p').map(p=>row('p',p,`${p.img?`<img src="${esc(p.img)}" alt="" width="70"><br>`:''}<b>${esc(p.n)}</b><br>Détail : ${F(p.pv)}${p.k>1?`<br>Gros (${esc(p.u||'emballage')} de ${p.k}) : ${F(p.pg||p.pv*p.k)}`:''}<br>Stock : ${p.s}${p.k>1?` (${Math.floor(p.s/p.k)} ${esc(p.u||'emballage')} + ${p.s%p.k})`:''}${p.s<=3?' ⚠️':''}`)).join('');
+if(tab=='v'||tab=='a')h=form(sel()+(tab=='v'?'<label>Type de vente<select name="t"><option value="d">Détail</option><option value="g">Gros</option></select></label>':'')+inp('q',tab=='v'?'Quantité':'Nombre d’emballages achetés','number')+(tab=='v'?inp('cl','Client, seulement si vente à crédit','text',''):''))+L(tab).map(x=>row(tab,x,`${x.date} : ${esc(x.n)} × ${x.lib||x.q}<br>${F(x.m)}`)).join('');
 if(tab=='d')h=form(inp('n','Motif')+inp('m','Montant','number'))+L('d').map(x=>row('d',x,`${x.date} : ${esc(x.n)}<br>${F(x.m)}`)).join('');
 if(tab=='c')h=form(inp('n','Nom du client')+inp('m','Montant dû','number'))+L('c').map(x=>row('c',x,`${esc(x.n)}<br>${F(x.m)}`,`<button onclick="pay(${x.id})">💰 Paiement</button>`)).join('');
 if(tab=='r'){const bloc=(t,pre)=>{const s=(k,f='m')=>D[k].filter(x=>x.date.startsWith(pre)).reduce((a,x)=>a+x[f],0);
@@ -40,21 +40,32 @@ h=bloc("Aujourd’hui",day())+bloc('Ce mois',day().slice(0,7))+bloc('Cette anné
 $('m').innerHTML=(ok?'':'<p>⚠️ Ce navigateur ne conserve pas les données. Ouvrez le fichier avec Chrome.</p>')+h;
 $('f').textContent='Soumaila Sissoko';
 }
-function add(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),id=Date.now(),date=day();
-if(tab=='p')D.p.push({id,n:o.n,pa:+o.pa,pv:+o.pv,s:+o.s});
+async function add(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),id=Date.now(),date=day();
+if(tab=='p'){const k=Math.max(1,Math.floor(+o.k)||1);let img='';if(o.img&&o.img.size){try{img=await photo(o.img)}catch(e){alert('Photo non lisible.')}}
+D.p.push({id,n:o.n,u:o.u,k,pa:+o.pa/k,pv:+o.pv,pg:+o.pg,s:+o.s,img})}
 else if(tab=='v'||tab=='a'){const p=D.p.find(p=>p.id==o.i),q=+o.q,v=tab=='v';
 if(!p||q<=0)return alert('Choisissez un produit et une quantité.');
-if(v&&q>p.s)return alert('Stock insuffisant.');
-const x={id,date,pid:p.id,n:p.n,q,m:q*(v?p.pv:p.pa),cout:q*p.pa};p.s+=v?-q:q;D[tab].push(x);
+const k=p.k||1,g=!v||o.t=='g',un=g?q*k:q;
+if(v&&un>p.s)return alert('Stock insuffisant.');
+const x={id,date,pid:p.id,n:p.n,q:un,lib:g&&k>1?q+' '+(p.u||'emballage'):q,m:v?(g?q*(p.pg||p.pv*k):q*p.pv):un*p.pa,cout:un*p.pa};p.s+=v?-un:un;D[tab].push(x);
 if(v&&o.cl)D.c.push({id:id+1,n:o.cl,m:x.m})}
 else D[tab].push({id,date,n:o.n,m:+o.m});
 save();draw()}
+async function photo(f){const im=await createImageBitmap(f),r=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
 function del(k,id){if(!confirm('Supprimer cette ligne ?'))return;const x=D[k].find(x=>x.id==id);
 if(k=='v'||k=='a'){const p=D.p.find(p=>p.id==x.pid);if(p)p.s+=k=='v'?x.q:-x.q;if(k=='v')D.c=D.c.filter(c=>c.id!=id+1)}
 D[k]=D[k].filter(y=>y!==x);save();draw()}
 function pay(id){const c=D.c.find(c=>c.id==id),m=+prompt('Montant payé (FCFA)');if(!(m>0))return;c.m-=Math.min(m,c.m);if(!c.m)D.c=D.c.filter(y=>y!==c);save();draw()}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='sauvegarde-boutique-'+day()+'.json';a.click()}
 function imp(el){const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!['p','v','a','d','c'].every(k=>Array.isArray(n[k])))throw 0;if(confirm('Remplacer toutes les données actuelles ?')){D=n;save();draw()}}catch(e){alert('Fichier non valide.')}};r.readAsText(el.files[0])}
-draw();
+const N=BigInt('0xcfcb67bb7984cc3b1d3b3c7e5a2388937266171f301269f923770c7e1cdd854931c717eded946908bc9fb0fb3b91a360885ce0b3ac04a83ed674df3ed59ba671eebef2e9e377942539f566e36d620b1c63595d00decfc0ecc37803ee96ddf73bc442822bcb96db8727df0a4595133bc23fe76508322f910469093d80b9805ce2c5f1d3b93a7da9a318f6030dddec6cd9ab8f52a53f683f918de33a024f7d0754c4fcdc3f3406af21fb1a25270777f078d2bb0f2b4b942585c8064ddbc249ee4747c700700bbc68936643589f2eb992cd5ff646e5d85b719782afbae8d019132b6b719a788f8a88f155036731c16f4b98bc64a9ccb30ad55c67a606e4716e5137'),M=i=>BigInt('0x1'+i.repeat(50).slice(0,500));
+function pw(b,e){let r=1n;b%=N;while(e){if(e&1n)r=r*b%N;b=b*b%N;e>>=1n}return r}
+let ID='';try{ID=localStorage.getItem('gbid')||'';if(!ID){ID=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('gbid',ID)}}catch(e){}
+function good(c){try{const h=[...atob(c.replace(/\s/g,''))].map(x=>x.charCodeAt(0).toString(16).padStart(2,'0')).join('');return !!ID&&pw(BigInt('0x'+h),65537n)===M(ID)}catch(e){return false}}
+function unlock(){const c=$('code').value;if(!good(c))return alert('Code non valide.');localStorage.setItem('gbcode',c);draw()}
+function start(){let c='';try{c=localStorage.getItem('gbcode')||''}catch(e){}
+if(good(c))return draw();
+$('m').innerHTML=`<h3>🔒 Application verrouillée</h3><p>Envoyez ce numéro au propriétaire :</p><h2>${ID||'Ouvrez avec Chrome'}</h2><form onsubmit="event.preventDefault();unlock()"><label>Code d’activation<input id="code" required></label><button class="go">Activer</button></form>`;$('f').textContent='Soumaila Sissoko'}
+start();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
